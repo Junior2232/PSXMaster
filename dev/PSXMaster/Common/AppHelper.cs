@@ -32,6 +32,22 @@ public static partial class AppHelper
         new BufferModel { Size = 64 * 1024 * 1024, Name = "64 MB" }
     };
 
+    public static void SelectCurrentBufferItem(object? sender)
+    {
+        if (sender is not ComboBox comboBox)
+        {
+            return;
+        }
+
+        comboBox.SelectedItem = comboBox.Items.FirstOrDefault(x => (x as BufferModel)?.Name?.Equals(Settings.TransferBuffer.Name) == true);
+    }
+
+    public static void LogAndReportError(Exception ex)
+    {
+        Logger?.Error(ex.Message);
+        Growl.ErrorGlobal("Error", ex.Message);
+    }
+
     public static Game GetGameDetails(string file)
     {
         if (string.IsNullOrEmpty(file))

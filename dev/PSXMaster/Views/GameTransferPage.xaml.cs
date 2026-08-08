@@ -1,5 +1,4 @@
-﻿using Microsoft.Windows.Storage.Pickers;
-using PSXMaster.Models;
+﻿using PSXMaster.Common;
 using Windows.System;
 
 namespace PSXMaster.Views;
@@ -39,12 +38,11 @@ public sealed partial class GameTransferPage : Page
 
     private async void BtnChangeDirectory_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new FolderPicker(App.MainWindow.AppWindow.Id);
-        var result = await picker.PickSingleFolderAsync();
-        if (result != null)
+        var path = await StorageHelper.PickFolderPathAsync();
+        if (path != null)
         {
-            Settings.LocalFileDirectory = result.Path;
-            WorkingDirectoryInfo.Message = result.Path;
+            Settings.LocalFileDirectory = path;
+            WorkingDirectoryInfo.Message = path;
         }
     }
 
@@ -60,10 +58,6 @@ public sealed partial class GameTransferPage : Page
 
     private void ComboBox_Loaded(object sender, RoutedEventArgs e)
     {
-        var cmb = sender as ComboBox;
-        if (cmb != null)
-        {
-            cmb.SelectedItem = cmb.Items.Where(x => ((BufferModel)x).Name.Equals(Settings.TransferBuffer.Name)).FirstOrDefault();
-        }
+        SelectCurrentBufferItem(sender);
     }
 }

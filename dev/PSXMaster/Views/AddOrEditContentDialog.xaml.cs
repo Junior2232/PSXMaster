@@ -1,6 +1,4 @@
 ﻿using PSXMaster.Common;
-using PSXMaster.Database;
-using PSXMaster.Database.Tables;
 
 namespace PSXMaster.Views;
 public sealed partial class AddOrEditContentDialog : ContentDialog
@@ -36,13 +34,11 @@ public sealed partial class AddOrEditContentDialog : ContentDialog
     internal DialogType _dialogType;
     public AddOrEditContentDialog(DialogType dialogType)
     {
-        XamlRoot = App.MainWindow.Content.XamlRoot;
-
         this.InitializeComponent();
 
+        DialogHelper.ApplyAppTheme(this);
+
         this._dialogType = dialogType;
-        var service = App.GetService<IThemeService>();
-        RequestedTheme = service.ElementTheme;
         if (dialogType == DialogType.Add)
         {
             Title = "Add New Game";
@@ -77,49 +73,27 @@ public sealed partial class AddOrEditContentDialog : ContentDialog
         {
             if (_dialogType == DialogType.Add)
             {
-                using (var db = new PSXMasterDbContext())
+                if (await GameRepository.AddIfNotExistsAsync(this.GameId, this.GameTitle, this.Link))
                 {
-                    if (!await Queries.GetGameByIdAndTitleQueryAsync(db, this.GameId, this.GameTitle).AnyAsync())
-                    {
-                        var game = new QueueGames
-                        {
-                            GameId = this.GameId,
-                            Title = this.GameTitle,
-                            Link = this.Link
-                        };
+                    Growl.SuccessGlobal($"{GameId} Added");
 
-                        await db.QueueGames.AddAsync(game);
-                        await db.SaveChangesAsync();
-                        Growl.SuccessGlobal($"{GameId} Added");
-
-                        GameId = string.Empty;
-                        GameTitle = string.Empty;
-                        Link = string.Empty;
-                    }
+                    GameId = string.Empty;
+                    GameTitle = string.Empty;
+                    Link = string.Empty;
                 }
             }
             else
             {
-                using (var db = new PSXMasterDbContext())
+                if (await GameRepository.UpdateAsync(baseItemId, this.GameId, this.GameTitle, this.Link))
                 {
-                    var game = await Queries.GetGameByIdQueryAsync(db, baseItemId).FirstOrDefaultAsync();
-                    if (game != null)
-                    {
-                        game.Title = this.GameTitle;
-                        game.Link = this.Link;
-                        game.GameId = this.GameId;
-
-                        await db.SaveChangesAsync();
-                        this.Hide();
-                        Growl.SuccessGlobal($"{GameId} Updated");
-                    }
+                    this.Hide();
+                    Growl.SuccessGlobal($"{GameId} Updated");
                 }
             }
         }
         catch (Exception ex)
         {
-            Logger?.Error(ex.Message);
-            Growl.ErrorGlobal("Error", ex.Message);
+            LogAndReportError(ex);
         }
     }
 }

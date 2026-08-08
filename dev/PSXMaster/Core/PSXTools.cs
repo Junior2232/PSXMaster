@@ -19,9 +19,31 @@ public class PSXTools
     }
 
 
+    /// <summary>
+    /// Shuts a socket down, ignoring sockets that are null or already closed.
+    /// </summary>
+    public static void SafeShutdown(Socket? socket)
+    {
+        try
+        {
+            socket?.Shutdown(SocketShutdown.Both);
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>
+    /// Splits the configured file name rules (e.g. "*.pkg|*.pup") into single rules.
+    /// </summary>
+    public static string[] GetRules()
+    {
+        return Settings.Rule?.Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+    }
+
     public static bool RegexUrl(string? urls)
     {
-        string[]? rules = Settings.Rule!.Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] rules = GetRules();
         if (rules.Length <= 0 || string.IsNullOrEmpty(urls))
         {
             return false;

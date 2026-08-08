@@ -2,9 +2,7 @@
 using System.Text;
 using PSXMaster.Collection;
 using PSXMaster.Common;
-using PSXMaster.Database;
 using PSXMaster.Database.Tables;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace PSXMaster.ViewModels;
 public partial class QueueGamesViewModel : ObservableRecipient
@@ -80,9 +78,7 @@ public partial class QueueGamesViewModel : ObservableRecipient
                 break;
         }
 
-        var package = new DataPackage();
-        package.SetText(data);
-        Clipboard.SetContent(package);
+        ClipboardHelper.CopyText(data);
     }
 
     [RelayCommand]
@@ -135,10 +131,7 @@ public partial class QueueGamesViewModel : ObservableRecipient
     [RelayCommand]
     private async Task OnRefresh()
     {
-        using (var db = new PSXMasterDbContext())
-        {
-            Games = new(await Queries.GetAllGamesQueryAsync(db).ToListAsync());
-        }
+        Games = new(await GameRepository.GetAllAsync());
         FilteredGames = Games;
         IsProcessActive = false;
     }

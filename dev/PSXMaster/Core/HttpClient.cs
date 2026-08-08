@@ -200,9 +200,14 @@ public sealed partial class HttpClient : Client
         }
         catch
         {
-            _mLocalFile.FileStream.Close();
-            Dispose();
+            CloseLocalFileAndDispose();
         }
+    }
+
+    private void CloseLocalFileAndDispose()
+    {
+        _mLocalFile?.FileStream?.Close();
+        Dispose();
     }
 
     private string BuildResponse(string requestRange, string connection, out long startRange)
@@ -276,21 +281,7 @@ public sealed partial class HttpClient : Client
 
     private void OnQuerySent(IAsyncResult ar)
     {
-        try
-        {
-            if (DestinationSocket != null && DestinationSocket.EndSend(ar) == -1)
-            {
-                Dispose();
-            }
-            else
-            {
-                StartRelay();
-            }
-        }
-        catch
-        {
-            Dispose();
-        }
+        EndSendThenRelay(DestinationSocket, ar);
     }
 
     private void OnReceiveQuery(IAsyncResult ar)
@@ -365,9 +356,14 @@ public sealed partial class HttpClient : Client
 
     private void OnOkSent(IAsyncResult ar)
     {
+        EndSendThenRelay(ClientSocket, ar);
+    }
+
+    private void EndSendThenRelay(Socket? socket, IAsyncResult ar)
+    {
         try
         {
-            if (ClientSocket != null && ClientSocket.EndSend(ar) == -1)
+            if (socket != null && socket.EndSend(ar) == -1)
             {
                 Dispose();
             }
@@ -404,8 +400,7 @@ public sealed partial class HttpClient : Client
         }
         catch
         {
-            _mLocalFile?.FileStream?.Close();
-            Dispose();
+            CloseLocalFileAndDispose();
         }
     }
     private async void SendLocalFile(Socket socket)
@@ -420,14 +415,12 @@ public sealed partial class HttpClient : Client
             }
             catch
             {
-                _mLocalFile?.FileStream?.Close();
-                Dispose();
+                CloseLocalFileAndDispose();
             }
         }
         else
         {
-            _mLocalFile?.FileStream?.Close();
-            Dispose();
+            CloseLocalFileAndDispose();
         }
     }
 

@@ -61,20 +61,8 @@ public abstract class Client : IDisposable
     {
         if (disposing)
         {
-            try
-            {
-                ClientSocket?.Shutdown(SocketShutdown.Both);
-            }
-            catch
-            {
-            }
-            try
-            {
-                DestinationSocket?.Shutdown(SocketShutdown.Both);
-            }
-            catch
-            {
-            }
+            PSXTools.SafeShutdown(ClientSocket);
+            PSXTools.SafeShutdown(DestinationSocket);
             ClientSocket?.Close();
             DestinationSocket?.Close();
             ClientSocket = null;

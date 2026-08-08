@@ -124,46 +124,22 @@ public partial class GameDetailsViewModel : ObservableRecipient
 
             ShowInfoBar = false;
 
-            List<string> emptyMessages = new List<string>();
-            if (string.IsNullOrEmpty(Title))
-            {
-                emptyMessages.Add($"No results found for {nameof(Title)}");
-            }
+            (string Name, string Value)[] parsedFields =
+            [
+                (nameof(Title), Title),
+                (nameof(TitleId), TitleId),
+                (nameof(PKGSize), PKGSize),
+                (nameof(Region), Region),
+                (nameof(RequiredFirmware), RequiredFirmware),
+                (nameof(DateAdded), DateAdded),
+                (nameof(LastUpdate), LastUpdate),
+                (nameof(Patch), Patch)
+            ];
 
-            if (string.IsNullOrEmpty(TitleId))
-            {
-                emptyMessages.Add($"No results found for {nameof(TitleId)}");
-            }
-
-            if (string.IsNullOrEmpty(PKGSize))
-            {
-                emptyMessages.Add($"No results found for {nameof(PKGSize)}");
-            }
-
-            if (string.IsNullOrEmpty(Region))
-            {
-                emptyMessages.Add($"No results found for {nameof(Region)}");
-            }
-
-            if (string.IsNullOrEmpty(RequiredFirmware))
-            {
-                emptyMessages.Add($"No results found for {nameof(RequiredFirmware)}");
-            }
-
-            if (string.IsNullOrEmpty(DateAdded))
-            {
-                emptyMessages.Add($"No results found for {nameof(DateAdded)}");
-            }
-
-            if (string.IsNullOrEmpty(LastUpdate))
-            {
-                emptyMessages.Add($"No results found for {nameof(LastUpdate)}");
-            }
-
-            if (string.IsNullOrEmpty(Patch))
-            {
-                emptyMessages.Add($"No results found for {nameof(Patch)}");
-            }
+            List<string> emptyMessages = parsedFields
+                .Where(field => string.IsNullOrEmpty(field.Value))
+                .Select(field => $"No results found for {field.Name}")
+                .ToList();
 
             if (emptyMessages.Count > 0)
             {
@@ -205,25 +181,23 @@ public partial class GameDetailsViewModel : ObservableRecipient
     }
     public string ExtractTitleId(string input)
     {
-        if (string.IsNullOrEmpty(input))
-        {
-            return null;
-        }
-
-        int titleIdStart = input.IndexOf("data-titleid=\"") + "data-titleid=\"".Length;
-        int titleIdEnd = input.IndexOf("\"", titleIdStart);
-        return input?.Substring(titleIdStart, titleIdEnd - titleIdStart);
+        return ExtractBetween(input, "data-titleid=\"", "\"");
     }
     public string ExtractPatch(string input)
+    {
+        return ExtractBetween(input, "data-title=\"", "\"");
+    }
+
+    private static string ExtractBetween(string input, string startMarker, string endMarker)
     {
         if (string.IsNullOrEmpty(input))
         {
             return null;
         }
 
-        int patchStart = input.IndexOf("data-title=\"") + "data-title=\"".Length;
-        int patchEnd = input.IndexOf("\"", patchStart);
-        return input?.Substring(patchStart, patchEnd - patchStart);
+        int start = input.IndexOf(startMarker) + startMarker.Length;
+        int end = input.IndexOf(endMarker, start);
+        return input.Substring(start, end - start);
     }
     public string ExtractFirmware(string input)
     {

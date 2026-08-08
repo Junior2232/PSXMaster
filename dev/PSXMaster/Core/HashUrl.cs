@@ -71,7 +71,7 @@ public class HashUrl
 
     public string GetUrlFileName(string psnurl)
     {
-        List<string>? rules = Settings.Rule!.Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        List<string> rules = PSXTools.GetRules().ToList();
         if (rules.Count <= 0)
         {
             return string.Empty;

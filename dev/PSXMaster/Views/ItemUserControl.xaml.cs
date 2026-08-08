@@ -1,9 +1,6 @@
 ﻿using System.Diagnostics;
 using Microsoft.UI.Input;
 using PSXMaster.Common;
-using PSXMaster.Database;
-using PSXMaster.Database.Tables;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace PSXMaster.Views;
 public sealed partial class ItemUserControl : UserControl
@@ -36,21 +33,7 @@ public sealed partial class ItemUserControl : UserControl
 
         try
         {
-            using (var db = new PSXMasterDbContext())
-            {
-                if (!await Queries.GetGameByIdAndTitleQueryAsync(db, Game.TitleID, Game.UrlLastPart).AnyAsync())
-                {
-                    var game = new QueueGames
-                    {
-                        GameId = Game.TitleID,
-                        Link = Game.Link,
-                        Title = Game.UrlLastPart
-                    };
-
-                    await db.QueueGames.AddAsync(game);
-                    await db.SaveChangesAsync();
-                }
-            }
+            await GameRepository.AddIfNotExistsAsync(Game.TitleID, Game.UrlLastPart, Game.Link);
         }
         catch (Exception ex)
         {
@@ -96,13 +79,6 @@ public sealed partial class ItemUserControl : UserControl
 
     public void CopyData(string data)
     {
-        if (string.IsNullOrEmpty(data))
-        {
-            return;
-        }
-
-        var dataPackage = new DataPackage();
-        dataPackage.SetText(data);
-        Clipboard.SetContent(dataPackage);
+        ClipboardHelper.CopyText(data);
     }
 }
