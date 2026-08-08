@@ -1,0 +1,45 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  TEST_PROJECT_PATH: dev/PSXMaster.Tests/PSXMaster.Tests.csproj
+  APP_PROJECT_PATH: dev/PSXMaster/PSXMaster.csproj
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.x.x
+
+    - run: dotnet test ${{ env.TEST_PROJECT_PATH }} -c Release --collect:"XPlat Code Coverage" --settings dev/PSXMaster.Tests/coverlet.runsettings
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: coverage
+        path: dev/PSXMaster.Tests/TestResults/**/coverage.cobertura.xml
+        if-no-files-found: warn
+
+  build-app:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [x64]
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.x.x
+
+      # A runtime identifier is required because the Release configuration enables ReadyToRun.
+    - run: dotnet build ${{ env.APP_PROJECT_PATH }} -c Release -r win-x64 -p:Platform=${{ matrix.platform }}

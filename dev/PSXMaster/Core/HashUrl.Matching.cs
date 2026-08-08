@@ -1,0 +1,82 @@
+﻿namespace PSXMaster.Core;
+
+public partial class HashUrl
+{
+    public string PsnLocalPath(string psnurl, bool isAutoFindFile, string? localFileDirectory, string? rule)
+    {
+        try
+        {
+            if (!isAutoFindFile)
+            {
+                return string.Empty;
+            }
+
+            // Get the filename from the URL
+            string filename = GetUrlFileName(psnurl, rule);
+            if (!string.IsNullOrEmpty(filename))
+            {
+                // Search for the file in the local directory and its subdirectories
+                string? foundFilePath = FindFileInDirectory(localFileDirectory!, filename);
+                return foundFilePath ?? string.Empty;
+            }
+
+            return string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    // Method to search for the file in the directory and its subdirectories using EnumerateFiles
+    private string? FindFileInDirectory(string directory, string filename)
+    {
+        try
+        {
+            // Use EnumerateFiles to search for the file in all subdirectories
+            var files = Directory.EnumerateFiles(directory, filename, SearchOption.AllDirectories);
+
+            // Return the first matching file found
+            return files.FirstOrDefault();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    public string GetUrlFileName(string psnurl, string? rule)
+    {
+        if (string.IsNullOrEmpty(psnurl) || string.IsNullOrEmpty(rule))
+        {
+            return string.Empty;
+        }
+
+        List<string> rules = rule.Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (rules.Count <= 0)
+        {
+            return string.Empty;
+        }
+
+        rules = rules.Select(r => r.Replace("*", "")).ToList();
+        string filename = string.Empty;
+        rules.ForEach(r =>
+        {
+            if (psnurl.IndexOf(r) > 0)
+            {
+                filename = psnurl[..(psnurl.IndexOf(r) + r.Length)];
+                filename = filename[(filename.LastIndexOf("/") + 1)..];
+            }
+        });
+
+        return filename;
+    }
+}
