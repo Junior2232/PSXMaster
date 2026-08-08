@@ -41,4 +41,5 @@ jobs:
       with:
         dotnet-version: 10.x.x
 
-    - run: dotnet build ${{ env.APP_PROJECT_PATH }} -c Release -p:Platform=${{ matrix.platform }}
+      # A runtime identifier is required because the Release configuration enables ReadyToRun.
+    - run: dotnet build ${{ env.APP_PROJECT_PATH }} -c Release -r win-x64 -p:Platform=${{ matrix.platform }}
