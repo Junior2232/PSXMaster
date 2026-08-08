@@ -169,19 +169,43 @@ public abstract class Listener : IDisposable
 
     public static bool IsLocalIp(IPAddress ip)
     {
-        byte num = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 256));
-        byte num2 = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 65536 / 256));
-        return (num == 10) || ((num == 0xac) && (num2 >= 0x10) && (num2 <= 0x1f)) ||
-                ((num == 0xc0) && (num2 == 0xa8));
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6UniqueLocal;
+        }
+
+        byte[] bytes = ip.GetAddressBytes();
+        return bytes[0] == 10 ||
+               (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+               (bytes[0] == 192 && bytes[1] == 168) ||
+               (bytes[0] == 169 && bytes[1] == 254) ||
+               IPAddress.IsLoopback(ip);
     }
 
     public static bool IsRemoteIp(IPAddress ip)
     {
-        byte num = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 256));
-        byte num2 = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 65536 / 256));
-        return (num != 10) && ((num != 0xac) || (num2 < 0x10) || (num2 > 0x1f)) &&
-                  ((num != 0xc0) || (num2 != 0xa8)) &&
-                 (!ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.Loopback)) && !ip.Equals(IPAddress.Broadcast);
+        return !IsLocalIp(ip) && !ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.Broadcast);
+    }
+
+    /// <summary>
+    /// The proxy is only meant to serve consoles on the same network, so connections
+    /// coming from outside the local network are refused.
+    /// </summary>
+    protected static bool IsAllowedClient(Socket clientSocket)
+    {
+        try
+        {
+            return clientSocket.RemoteEndPoint is IPEndPoint endPoint && IsLocalIp(endPoint.Address);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public abstract void OnAccept(IAsyncResult ar);
