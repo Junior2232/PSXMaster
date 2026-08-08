@@ -38,6 +38,11 @@ public partial class QueueGamesViewModel : ObservableRecipient
     [RelayCommand]
     public void OnSearchGames()
     {
+        if (FilteringOption == null)
+        {
+            return;
+        }
+
         FilteringOption.CustomFilter = OnFilter;
         FilteringOption.IsEnabled = true;
 
@@ -135,12 +140,23 @@ public partial class QueueGamesViewModel : ObservableRecipient
     [RelayCommand]
     private async Task OnRefresh()
     {
-        using (var db = new PSXMasterDbContext())
+        try
         {
-            Games = new(await Queries.GetAllGamesQueryAsync(db).ToListAsync());
+            using (var db = new PSXMasterDbContext())
+            {
+                Games = new(await Queries.GetAllGamesQueryAsync(db).ToListAsync());
+            }
+            FilteredGames = Games;
         }
-        FilteredGames = Games;
-        IsProcessActive = false;
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to load the queued games from the database");
+            Growl.ErrorGlobal("Error", ex.Message);
+        }
+        finally
+        {
+            IsProcessActive = false;
+        }
     }
 
     public void NotifyCanExecuteChanged()

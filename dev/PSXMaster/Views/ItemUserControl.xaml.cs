@@ -54,22 +54,32 @@ public sealed partial class ItemUserControl : UserControl
         }
         catch (Exception ex)
         {
-            Logger?.Error(ex.Message);
+            Logger?.Error(ex, "Unable to add {TitleID} to the queue", Game.TitleID);
             await MessageBox.ShowAsync(ex.Message);
         }
     }
 
-    private void OnDownloadButton(object sender, RoutedEventArgs e)
+    private async void OnDownloadButton(object sender, RoutedEventArgs e)
     {
         string idm32 = @"C:\Program Files\Internet Download Manager\IDMan.exe";
         string idm64 = @"C:\Program Files (x86)\Internet Download Manager\IDMan.exe";
-        if (System.Environment.Is64BitOperatingSystem)
+        string idm = System.Environment.Is64BitOperatingSystem ? idm64 : idm32;
+
+        if (!File.Exists(idm))
         {
-            Process.Start(idm64, $"/d {Game.Link} /a");
+            Logger?.Warning("Internet Download Manager was not found at {Path}", idm);
+            await MessageBox.ShowAsync($"Internet Download Manager was not found at {idm}");
+            return;
         }
-        else
+
+        try
         {
-            Process.Start(idm32, $"/d {Game.Link} /a");
+            Process.Start(idm, $"/d {Game.Link} /a");
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to start Internet Download Manager for {Link}", Game.Link);
+            await MessageBox.ShowAsync(ex.Message);
         }
     }
 

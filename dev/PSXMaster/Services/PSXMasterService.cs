@@ -15,8 +15,18 @@ public partial class PSXMasterService : IPSXMasterService
         }
         else
         {
-            _listener = new(ip, port, urlLog);
-            _listener.Start();
+            var listener = new HttpListenerHelp(ip, port, urlLog);
+            try
+            {
+                listener.Start();
+            }
+            catch
+            {
+                listener.Dispose();
+                throw;
+            }
+
+            _listener = listener;
         }
 
         await Task.CompletedTask;

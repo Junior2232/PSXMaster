@@ -38,8 +38,9 @@ public class HashUrl
 
             return string.Empty;
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Error(ex, "Unable to resolve a local file for {PsnUrl}", psnurl);
             return string.Empty;
         }
     }
@@ -55,16 +56,9 @@ public class HashUrl
             // Return the first matching file found
             return files.FirstOrDefault();
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException or IOException)
         {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return null;
-        }
-        catch (IOException)
-        {
+            Logger?.Warning(ex, "Unable to search for {Filename} in {Directory}", filename, directory);
             return null;
         }
     }

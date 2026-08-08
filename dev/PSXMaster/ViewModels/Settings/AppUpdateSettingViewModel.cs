@@ -59,6 +59,7 @@ public partial class AppUpdateSettingViewModel : ObservableObject
             }
             catch (Exception ex)
             {
+                Logger?.Error(ex, "Checking for a new version failed");
                 LoadingStatus = ex.Message;
                 IsLoading = false;
                 IsCheckButtonEnabled = true;

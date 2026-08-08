@@ -58,8 +58,32 @@ public partial class GameTransferViewModel : ObservableRecipient
 
     async partial void OnIsConnectedChanged(bool value)
     {
-        IPAddress.TryParse(SelectedAddress?.ToString(), out var address);
-        await MasterService.Connect(address!, Port, IsConnected, OnListenerActivated);
+        if (MasterService == null)
+        {
+            return;
+        }
+
+        if (!IPAddress.TryParse(SelectedAddress?.ToString(), out var address))
+        {
+            Logger?.Error("Unable to parse {SelectedAddress} as an IP address", SelectedAddress);
+            ShowMessage("Invalid IP address", $"'{SelectedAddress}' is not a valid IP address", InfoBarSeverity.Error);
+            return;
+        }
+
+        try
+        {
+            await MasterService.Connect(address, Port, IsConnected, OnListenerActivated);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to start the proxy on {Address}:{Port}", address, Port);
+            ShowMessage("Unable to start the proxy", ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private void ShowMessage(string title, string message, InfoBarSeverity severity)
+    {
+        GameTransferPage.Instance?.ShowMessage(title, message, severity);
     }
 
     [RelayCommand(CanExecute = nameof(CanExecuteClearLog))]
@@ -142,9 +166,10 @@ public partial class GameTransferViewModel : ObservableRecipient
                 });
             }
         }
-        catch
+        catch (Exception ex)
         {
-
+            Logger?.Error(ex, "Unable to process the intercepted request {PsnUrl}", ui.PsnUrl);
+            ShowMessage("Unable to process a request", ex.Message, InfoBarSeverity.Error);
         }
     }
 }

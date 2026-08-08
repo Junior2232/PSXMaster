@@ -14,10 +14,21 @@ public sealed partial class GeneralSettingPage : Page
     private async void NavigateToLogPath_Click(object sender, RoutedEventArgs e)
     {
         string folderPath = (sender as HyperlinkButton).Content.ToString();
-        if (Directory.Exists(folderPath))
+        if (!Directory.Exists(folderPath))
+        {
+            Growl.ErrorGlobal("Error", $"{folderPath} does not exist");
+            return;
+        }
+
+        try
         {
             Windows.Storage.StorageFolder folder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(folderPath);
             await Windows.System.Launcher.LaunchFolderAsync(folder);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to open {FolderPath}", folderPath);
+            Growl.ErrorGlobal("Error", ex.Message);
         }
     }
 

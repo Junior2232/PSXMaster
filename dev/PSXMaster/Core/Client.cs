@@ -65,15 +65,17 @@ public abstract class Client : IDisposable
             {
                 ClientSocket?.Shutdown(SocketShutdown.Both);
             }
-            catch
+            catch (Exception ex)
             {
+                Logger?.Debug(ex, "Shutting down the client socket failed");
             }
             try
             {
                 DestinationSocket?.Shutdown(SocketShutdown.Both);
             }
-            catch
+            catch (Exception ex)
             {
+                Logger?.Debug(ex, "Shutting down the destination socket failed");
             }
             ClientSocket?.Close();
             DestinationSocket?.Close();
@@ -98,9 +100,9 @@ public abstract class Client : IDisposable
                 DestinationSocket.BeginSend(Buffer, 0, size, SocketFlags.None, OnRemoteSent, DestinationSocket);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnClientReceive));
         }
     }
 
@@ -114,9 +116,9 @@ public abstract class Client : IDisposable
                                                OnRemoteReceive, DestinationSocket);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnClientSent));
         }
     }
 
@@ -133,9 +135,9 @@ public abstract class Client : IDisposable
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnRemoteReceive));
         }
     }
 
@@ -148,7 +150,28 @@ public abstract class Client : IDisposable
                 ClientSocket.BeginReceive(Buffer, 0, Buffer.Length, SocketFlags.None, OnClientReceive, ClientSocket);
             }
         }
-        catch { Dispose(); }
+        catch (Exception ex)
+        {
+            DisposeAfterFailure(ex, nameof(OnRemoteSent));
+        }
+    }
+
+    /// <summary>
+    /// Logs a failure that happened while relaying data and tears down the connection. Socket
+    /// failures are expected when a peer goes away and are logged at a lower level.
+    /// </summary>
+    protected void DisposeAfterFailure(Exception ex, string operation)
+    {
+        if (ex is SocketException or ObjectDisposedException)
+        {
+            Logger?.Debug(ex, "Connection closed during {Operation}", operation);
+        }
+        else
+        {
+            Logger?.Error(ex, "Unexpected failure during {Operation}", operation);
+        }
+
+        Dispose();
     }
 
     public abstract void StartHandshake();
@@ -164,9 +187,9 @@ public abstract class Client : IDisposable
                                                DestinationSocket);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(StartRelay));
         }
     }
 
@@ -176,8 +199,9 @@ public abstract class Client : IDisposable
         {
             return ($"connecting： {((IPEndPoint)DestinationSocket!.RemoteEndPoint!).Address}");
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Debug(ex, "Unable to describe the destination endpoint of the connection");
             return "Connection established successfully";
         }
     }

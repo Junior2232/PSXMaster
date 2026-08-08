@@ -6,7 +6,7 @@ public class LocalFile
     {
         if (!File.Exists(filepath))
         {
-            return;
+            throw new FileNotFoundException($"The local file '{filepath}' does not exist.", filepath);
         }
 
         Filepath = filepath;

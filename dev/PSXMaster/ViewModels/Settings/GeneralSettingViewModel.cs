@@ -25,7 +25,7 @@ public partial class GeneralSettingViewModel : ObservableObject
     [RelayCommand]
     public void OnLaunchLocalFileFolderPath()
     {
-        Process.Start("explorer.exe", $"/select, {Settings.LocalFileDirectory}");
+        LaunchInExplorer(Settings.LocalFileDirectory);
     }
 
     [RelayCommand]
@@ -44,6 +44,19 @@ public partial class GeneralSettingViewModel : ObservableObject
     [RelayCommand]
     public void OnLaunchDatabasePath()
     {
-        Process.Start("explorer.exe", $"/select, {Settings.DBPath}");
+        LaunchInExplorer(Settings.DBPath);
+    }
+
+    private static void LaunchInExplorer(string path)
+    {
+        try
+        {
+            Process.Start("explorer.exe", $"/select, {path}");
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to open {Path} in Explorer", path);
+            Growl.ErrorGlobal("Error", ex.Message);
+        }
     }
 }

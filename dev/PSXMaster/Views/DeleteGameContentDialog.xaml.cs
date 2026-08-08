@@ -23,6 +23,12 @@ public sealed partial class DeleteGameContentDialog : ContentDialog
 
     private async void OnPrimaryButtonInvoked()
     {
+        if (_selectedItems == null || _selectedItems.Count == 0)
+        {
+            Growl.ErrorGlobal("No game is selected");
+            return;
+        }
+
         try
         {
             using (var db = new PSXMasterDbContext())
@@ -41,7 +47,7 @@ public sealed partial class DeleteGameContentDialog : ContentDialog
         }
         catch (Exception ex)
         {
-            Logger?.Error(ex.Message);
+            Logger?.Error(ex, "Unable to delete the selected games");
             Growl.ErrorGlobal("Error", ex.Message);
         }
     }

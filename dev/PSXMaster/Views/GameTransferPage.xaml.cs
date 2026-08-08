@@ -23,7 +23,15 @@ public sealed partial class GameTransferPage : Page
             return;
         }
 
-        await Launcher.LaunchFolderPathAsync(Settings.LocalFileDirectory);
+        try
+        {
+            await Launcher.LaunchFolderPathAsync(Settings.LocalFileDirectory);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to open {LocalFileDirectory}", Settings.LocalFileDirectory);
+            ShowMessage("Unable to open the directory", ex.Message, InfoBarSeverity.Error);
+        }
     }
 
     public void ShowMessage(string title, string message, InfoBarSeverity severity)
