@@ -47,7 +47,19 @@ public sealed partial class HttpClient : Client
                 if (index >= 0)
                 {
                     requestedPath = RequestedPath[..index];
-                    num = RequestedPath.Length > (index + 1) ? int.Parse(RequestedPath[(index + 1)..]) : 443;
+                    if (RequestedPath.Length > (index + 1))
+                    {
+                        if (!int.TryParse(RequestedPath[(index + 1)..], out num))
+                        {
+                            Logger?.Warning("Rejecting CONNECT request with an invalid port: {RequestedPath}", RequestedPath);
+                            SendBadRequest();
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        num = 443;
+                    }
                 }
                 else
                 {
@@ -61,7 +73,12 @@ public sealed partial class HttpClient : Client
                 if (index > 0)
                 {
                     requestedPath = HeaderFields["Host"][..index];
-                    num = int.Parse(HeaderFields["Host"][(index + 1)..]);
+                    if (!int.TryParse(HeaderFields["Host"][(index + 1)..], out num))
+                    {
+                        Logger?.Warning("Rejecting request with an invalid port in the Host header: {Host}", HeaderFields["Host"]);
+                        SendBadRequest();
+                        return;
+                    }
                 }
                 else
                 {
@@ -71,7 +88,10 @@ public sealed partial class HttpClient : Client
                 if (HttpRequestType.ToUpper().Equals("POST"))
                 {
                     int tempnum = query.IndexOf("\r\n\r\n");
-                    _mHttpPost = query[(tempnum + 4)..];
+                    if (tempnum >= 0)
+                    {
+                        _mHttpPost = query[(tempnum + 4)..];
+                    }
                 }
             }
 
@@ -106,8 +126,9 @@ public sealed partial class HttpClient : Client
                     _uinfo.ReplacePath = string.Empty;
                     _updataUrlLog(_uinfo);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Logger?.Error(ex, "Unable to connect to {Host}:{Port} for {RequestedUrl}", requestedPath, num, RequestedUrl);
                     SendBadRequest();
                 }
             }
@@ -163,12 +184,10 @@ public sealed partial class HttpClient : Client
                 continue;
             }
 
-            try
+            string headerName = strArray[i][..index];
+            if (!dictionary.TryAdd(headerName, strArray[i][(index + 1)..].Trim()))
             {
-                dictionary.Add(strArray[i][..index], strArray[i][(index + 1)..].Trim());
-            }
-            catch
-            {
+                Logger?.Debug("Ignoring duplicate header {HeaderName} in a request for {RequestedUrl}", headerName, RequestedUrl);
             }
         }
         return dictionary;
@@ -191,17 +210,41 @@ public sealed partial class HttpClient : Client
 
     private void SendLocalFile(string? localFile, string? requestRange, string? connection)
     {
-        _mLocalFile = new LocalFile(localFile!);
-        string responseStr = BuildResponse(requestRange!, connection!, out long startRange);
-        _mLocalFile.FileStream!.Seek(startRange, SeekOrigin.Begin);
+        string responseStr;
+        try
+        {
+            _mLocalFile = new LocalFile(localFile!);
+            responseStr = BuildResponse(requestRange!, connection!, out long startRange);
+            _mLocalFile.FileStream!.Seek(startRange, SeekOrigin.Begin);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to serve local file {LocalFile} for {RequestedUrl}", localFile, RequestedUrl);
+            CloseLocalFile();
+            SendBadRequest();
+            return;
+        }
+
         try
         {
             ClientSocket?.BeginSend(Encoding.ASCII.GetBytes(responseStr), 0, responseStr.Length, SocketFlags.None, OnLocalFileSent, ClientSocket);
         }
-        catch
+        catch (Exception ex)
         {
-            _mLocalFile.FileStream.Close();
-            Dispose();
+            CloseLocalFile();
+            DisposeAfterFailure(ex, nameof(SendLocalFile));
+        }
+    }
+
+    private void CloseLocalFile()
+    {
+        try
+        {
+            _mLocalFile?.FileStream?.Close();
+        }
+        catch (Exception ex)
+        {
+            Logger?.Debug(ex, "Closing the local file stream of {LocalFile} failed", _mLocalFile?.Filepath);
         }
     }
 
@@ -219,12 +262,25 @@ public sealed partial class HttpClient : Client
         if (!string.IsNullOrEmpty(requestRange))
         {
             status = "206 Partial Content";
-            string rangeStr = requestRange.Split('=')[1].Trim();
+            string[] rangeParts = requestRange.Split('=');
+            if (rangeParts.Length < 2)
+            {
+                throw new FormatException($"Unsupported Range header '{requestRange}'");
+            }
+
+            string rangeStr = rangeParts[1].Trim();
             List<string> temp = rangeStr.Split('-').Select(r => r.Trim()).ToList();
-            startRange = long.Parse(temp[0]);
+            if (temp.Count < 2 || !long.TryParse(temp[0], out startRange))
+            {
+                throw new FormatException($"Unsupported Range header '{requestRange}'");
+            }
+
             if (!string.IsNullOrEmpty(temp[1]))
             {
-                endRange = long.Parse(temp[1]);
+                if (!long.TryParse(temp[1], out endRange))
+                {
+                    throw new FormatException($"Unsupported Range header '{requestRange}'");
+                }
             }
             else
             {
@@ -257,9 +313,9 @@ public sealed partial class HttpClient : Client
         {
             ClientSocket?.BeginSend(Encoding.ASCII.GetBytes(s), 0, s.Length, SocketFlags.None, OnErrorSent, ClientSocket);
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(SendBadRequest));
         }
     }
 
@@ -287,9 +343,9 @@ public sealed partial class HttpClient : Client
                 StartRelay();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnQuerySent));
         }
     }
 
@@ -303,8 +359,9 @@ public sealed partial class HttpClient : Client
                 num = ClientSocket.EndReceive(ar);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Debug(ex, "Receiving the request from the client failed");
             num = -1;
         }
         if (num <= 0)
@@ -324,9 +381,9 @@ public sealed partial class HttpClient : Client
                 {
                     ClientSocket?.BeginReceive(Buffer, 0, Buffer.Length, SocketFlags.None, OnReceiveQuery, ClientSocket);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    Dispose();
+                    DisposeAfterFailure(ex, nameof(OnReceiveQuery));
                 }
             }
         }
@@ -357,9 +414,9 @@ public sealed partial class HttpClient : Client
                 DestinationSocket.BeginSend(Encoding.ASCII.GetBytes(str), 0, str.Length, SocketFlags.None, OnQuerySent, DestinationSocket);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnConnected));
         }
     }
 
@@ -376,9 +433,9 @@ public sealed partial class HttpClient : Client
                 StartRelay();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnOkSent));
         }
     }
 
@@ -388,9 +445,9 @@ public sealed partial class HttpClient : Client
         {
             ClientSocket?.EndSend(ar);
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(OnErrorSent));
         }
     }
 
@@ -402,32 +459,32 @@ public sealed partial class HttpClient : Client
             socket.EndSend(ar);
             SendLocalFile(socket);
         }
-        catch
+        catch (Exception ex)
         {
-            _mLocalFile?.FileStream?.Close();
-            Dispose();
+            CloseLocalFile();
+            DisposeAfterFailure(ex, nameof(OnLocalFileSent));
         }
     }
     private async void SendLocalFile(Socket socket)
     {
-        byte[] buffer = new byte[Settings.TransferBuffer.Size];
-        int bytesRead = await Task.Run(() => _mLocalFile!.FileStream!.Read(buffer, 0, Settings.TransferBuffer.Size));
-        if (bytesRead > 0)
+        try
         {
-            try
+            byte[] buffer = new byte[Settings.TransferBuffer.Size];
+            int bytesRead = await Task.Run(() => _mLocalFile!.FileStream!.Read(buffer, 0, Settings.TransferBuffer.Size));
+            if (bytesRead > 0)
             {
                 await Task.Run(() => socket.BeginSend(buffer, 0, bytesRead, SocketFlags.None, OnLocalFileSent, socket));
             }
-            catch
+            else
             {
-                _mLocalFile?.FileStream?.Close();
+                CloseLocalFile();
                 Dispose();
             }
         }
-        else
+        catch (Exception ex)
         {
-            _mLocalFile?.FileStream?.Close();
-            Dispose();
+            CloseLocalFile();
+            DisposeAfterFailure(ex, nameof(SendLocalFile));
         }
     }
 
@@ -437,9 +494,9 @@ public sealed partial class HttpClient : Client
         {
             ClientSocket?.BeginReceive(Buffer, 0, Buffer.Length, SocketFlags.None, OnReceiveQuery, ClientSocket);
         }
-        catch
+        catch (Exception ex)
         {
-            Dispose();
+            DisposeAfterFailure(ex, nameof(StartHandshake));
         }
     }
 
@@ -473,8 +530,9 @@ public sealed partial class HttpClient : Client
                 str += $"\r\n requested URL: http://{HeaderFields["Host"]}{RequestedPath}";
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Debug(ex, "Unable to describe the HTTP connection");
             str = "HTTP Connection";
         }
         return str;

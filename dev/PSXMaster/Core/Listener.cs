@@ -44,14 +44,7 @@ public abstract class Listener : IDisposable
     public Socket? ListenSocket
     {
         get => _listenSocket;
-        set
-        {
-            if (value == null)
-            {
-                return;
-            }
-            _listenSocket = value;
-        }
+        set => _listenSocket = value;
     }
 
     public int Port
@@ -87,10 +80,11 @@ public abstract class Listener : IDisposable
             }
             try
             {
-                ListenSocket!.Shutdown(SocketShutdown.Both);
+                ListenSocket?.Shutdown(SocketShutdown.Both);
             }
-            catch
+            catch (Exception ex)
             {
+                Logger?.Debug(ex, "Shutting down the listening socket on {Address}:{Port} failed", Address, Port);
             }
             finally
             {
@@ -141,8 +135,9 @@ public abstract class Listener : IDisposable
             }
             return entry.AddressList[0];
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Warning(ex, "Unable to resolve the local external IP address, falling back to {Address}", IPAddress.Any);
             return IPAddress.Any;
         }
     }
@@ -161,8 +156,9 @@ public abstract class Listener : IDisposable
             }
             return entry.AddressList[0];
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Warning(ex, "Unable to resolve the local internal IP address, falling back to {Address}", IPAddress.Any);
             return IPAddress.Any;
         }
     }
@@ -195,7 +191,10 @@ public abstract class Listener : IDisposable
                 Clients.Remove(client);
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Removing a client from the listener on {Address}:{Port} failed", Address, Port);
+        }
     }
 
     public void Restart()
@@ -216,10 +215,19 @@ public abstract class Listener : IDisposable
             ListenSocket.Listen(50);
             ListenSocket.BeginAccept(OnAccept, ListenSocket);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Error(ex, "Unable to start listening on {Address}:{Port}", Address, Port);
+            try
+            {
+                ListenSocket?.Close();
+            }
+            catch (Exception closeEx)
+            {
+                Logger?.Debug(closeEx, "Closing the listening socket on {Address}:{Port} failed", Address, Port);
+            }
             ListenSocket = null;
-            //throw new SocketException();
+            throw new InvalidOperationException($"Unable to start listening on {Address}:{Port}. {ex.Message}", ex);
         }
     }
 

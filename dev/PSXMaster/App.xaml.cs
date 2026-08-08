@@ -27,10 +27,38 @@ public partial class App : Application
         Services = ConfigureServices();
         this.InitializeComponent();
 
-        if (!Directory.Exists(Settings.LocalFileDirectory))
+        if (Settings.UseDeveloperMode)
         {
-            Directory.CreateDirectory(Settings.LocalFileDirectory);
+            ConfigureLogger();
         }
+
+        RegisterGlobalExceptionHandlers();
+
+        try
+        {
+            if (!Directory.Exists(Settings.LocalFileDirectory))
+            {
+                Directory.CreateDirectory(Settings.LocalFileDirectory);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Unable to create the local file directory {LocalFileDirectory}", Settings.LocalFileDirectory);
+        }
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        UnhandledException += (s, e) => Logger?.Fatal(e.Exception, "UnhandledException");
+
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            Logger?.Fatal(e.ExceptionObject as Exception, "Unhandled exception in the current AppDomain");
+
+        TaskScheduler.UnobservedTaskException += (s, e) =>
+        {
+            Logger?.Error(e.Exception, "Unobserved task exception");
+            e.SetObserved();
+        };
     }
 
     private static IServiceProvider ConfigureServices()
@@ -60,7 +88,15 @@ public partial class App : Application
             filename = $"{Settings.DBPath}";
         }
 
-        DbBootstrapper.EnsureDatabaseExists(filename);
+        try
+        {
+            DbBootstrapper.EnsureDatabaseExists(filename);
+        }
+        catch (Exception ex)
+        {
+            Logger?.Fatal(ex, "Unable to initialize the database at {DatabasePath}", filename);
+            throw;
+        }
 
         PSXMasterDbContext.DatabasePath = filename;
 
@@ -80,18 +116,6 @@ public partial class App : Application
         MainWindow.AppWindow.SetTaskbarIcon("Assets/AppIcon.ico");
 
         MainWindow.Activate();
-
-        InitializeApp();
-    }
-
-    private async void InitializeApp()
-    {
-        if (Settings.UseDeveloperMode)
-        {
-            ConfigureLogger();
-        }
-
-        UnhandledException += (s, e) => Logger?.Error(e.Exception, "UnhandledException");
     }
 }
 

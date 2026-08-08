@@ -38,7 +38,14 @@ public static partial class AppHelper
         {
             return null;
         }
-        string? titleID = Path.GetFileName(file).Split('-')[1].Replace("_00", "");
+        string[] fileNameParts = Path.GetFileName(file).Split('-');
+        if (fileNameParts.Length < 2)
+        {
+            Logger?.Warning("Unable to extract a title id from {File}", file);
+            return null;
+        }
+
+        string? titleID = fileNameParts[1].Replace("_00", "");
 
         string? filePath = Path.GetDirectoryName(file)!;
 

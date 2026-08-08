@@ -1,4 +1,4 @@
-﻿using System.IO;
+﻿using System;
 using Microsoft.Data.Sqlite;
 
 namespace PSXMaster.Database;
@@ -6,13 +6,13 @@ public static partial class DbBootstrapper
 {
     public static void EnsureDatabaseExists(string databaseFilePath)
     {
-        bool isNew = !File.Exists(databaseFilePath);
+        try
+        {
+            using var connection = new SqliteConnection($"Data Source={databaseFilePath}");
+            connection.Open();
 
-        using var connection = new SqliteConnection($"Data Source={databaseFilePath}");
-        connection.Open();
-
-        var command = connection.CreateCommand();
-        command.CommandText = @"
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
             CREATE TABLE IF NOT EXISTS QueueGames (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 Title TEXT NULL,
@@ -20,6 +20,11 @@ public static partial class DbBootstrapper
                 GameId TEXT NULL
             );
         ";
-        command.ExecuteNonQuery();
+            command.ExecuteNonQuery();
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"Unable to initialize the database '{databaseFilePath}'. {ex.Message}", ex);
+        }
     }
 }

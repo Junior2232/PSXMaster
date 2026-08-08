@@ -37,15 +37,21 @@ public sealed partial class HttpListenerHelp : Listener
                 client.StartHandshake();
             }
         }
-        catch
+        catch (ObjectDisposedException)
         {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Logger?.Error(ex, "Accepting an incoming connection on {Address}:{Port} failed", Address, Port);
         }
         try
         {
             ListenSocket?.BeginAccept(OnAccept, ListenSocket);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.Error(ex, "Listener on {Address}:{Port} stopped accepting connections", Address, Port);
             Dispose();
         }
     }

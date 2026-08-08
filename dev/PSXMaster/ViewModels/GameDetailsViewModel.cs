@@ -72,6 +72,12 @@ public partial class GameDetailsViewModel : ObservableRecipient
         {
             Source = new Uri($"https://orbispatches.com/{SearchQuery}");
         }
+        else
+        {
+            IsProcessActive = false;
+            ShowInfo("Invalid title id", "Please enter a title id that contains PPSA (PS5) or CUSA (PS4)", InfoBarSeverity.Error);
+            return;
+        }
 
         if (GameDetailsPage.Instance != null)
         {
@@ -172,6 +178,7 @@ public partial class GameDetailsViewModel : ObservableRecipient
         }
         catch (Exception ex)
         {
+            Logger?.Error(ex, "Unable to read the game details of {SearchQuery}", SearchQuery);
             ShowInfo("Error", ex.Message, InfoBarSeverity.Error);
         }
         finally
@@ -199,9 +206,27 @@ public partial class GameDetailsViewModel : ObservableRecipient
             return null;
         }
 
-        int sizeStart = input.IndexOf("PKG Size") + "PKG Size".Length;
+        int sizeLabel = input.IndexOf("PKG Size");
+        if (sizeLabel < 0)
+        {
+            return null;
+        }
+
+        int sizeStart = sizeLabel + "PKG Size".Length;
         int sizeEnd = input.IndexOf("GB", sizeStart);
-        return input?.Substring(input.IndexOf("text-end\">", sizeStart) + "text-end\">".Length, sizeEnd - (input.IndexOf("text-end\">", sizeStart) + "text-end\">".Length)) + "GB";
+        int valueStart = input.IndexOf("text-end\">", sizeStart);
+        if (sizeEnd < 0 || valueStart < 0)
+        {
+            return null;
+        }
+
+        valueStart += "text-end\">".Length;
+        if (sizeEnd <= valueStart)
+        {
+            return null;
+        }
+
+        return input.Substring(valueStart, sizeEnd - valueStart) + "GB";
     }
     public string ExtractTitleId(string input)
     {
@@ -210,9 +235,20 @@ public partial class GameDetailsViewModel : ObservableRecipient
             return null;
         }
 
-        int titleIdStart = input.IndexOf("data-titleid=\"") + "data-titleid=\"".Length;
+        int titleIdIndex = input.IndexOf("data-titleid=\"");
+        if (titleIdIndex < 0)
+        {
+            return null;
+        }
+
+        int titleIdStart = titleIdIndex + "data-titleid=\"".Length;
         int titleIdEnd = input.IndexOf("\"", titleIdStart);
-        return input?.Substring(titleIdStart, titleIdEnd - titleIdStart);
+        if (titleIdEnd < 0)
+        {
+            return null;
+        }
+
+        return input.Substring(titleIdStart, titleIdEnd - titleIdStart);
     }
     public string ExtractPatch(string input)
     {
@@ -221,12 +257,28 @@ public partial class GameDetailsViewModel : ObservableRecipient
             return null;
         }
 
-        int patchStart = input.IndexOf("data-title=\"") + "data-title=\"".Length;
+        int patchIndex = input.IndexOf("data-title=\"");
+        if (patchIndex < 0)
+        {
+            return null;
+        }
+
+        int patchStart = patchIndex + "data-title=\"".Length;
         int patchEnd = input.IndexOf("\"", patchStart);
-        return input?.Substring(patchStart, patchEnd - patchStart);
+        if (patchEnd < 0)
+        {
+            return null;
+        }
+
+        return input.Substring(patchStart, patchEnd - patchStart);
     }
     public string ExtractFirmware(string input)
     {
+        if (string.IsNullOrEmpty(input))
+        {
+            return null;
+        }
+
         // Look for "Required Firmware" followed by its value in the next <div>
         string pattern = """Required Firmware</div><div class="col-auto text-end">(\d{1,2}\.\d{1,2}(\.\d{1,2}){0,2})</div>""";
         var regex = new Regex(pattern);
@@ -235,6 +287,11 @@ public partial class GameDetailsViewModel : ObservableRecipient
     }
     public string ExtractDateAdded(string input)
     {
+        if (string.IsNullOrEmpty(input))
+        {
+            return null;
+        }
+
         string[] patterns = {
             @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", // 2022-10-15 18:20:19
             @"\d{4}-\d{2}-\d{2}"                     // 2022-10-15

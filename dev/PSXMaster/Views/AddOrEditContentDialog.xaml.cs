@@ -118,7 +118,7 @@ public sealed partial class AddOrEditContentDialog : ContentDialog
         }
         catch (Exception ex)
         {
-            Logger?.Error(ex.Message);
+            Logger?.Error(ex, "Unable to save the game {GameId}", GameId);
             Growl.ErrorGlobal("Error", ex.Message);
         }
     }
