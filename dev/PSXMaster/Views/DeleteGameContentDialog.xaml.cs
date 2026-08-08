@@ -1,6 +1,4 @@
-﻿
-using PSXMaster.Common;
-using PSXMaster.Database;
+﻿using PSXMaster.Common;
 
 namespace PSXMaster.Views;
 public sealed partial class DeleteGameContentDialog : ContentDialog
@@ -8,12 +6,9 @@ public sealed partial class DeleteGameContentDialog : ContentDialog
     internal List<int> _selectedItems;
     public DeleteGameContentDialog()
     {
-        XamlRoot = App.MainWindow.Content.XamlRoot;
-
         this.InitializeComponent();
 
-        var service = App.GetService<IThemeService>();
-        RequestedTheme = service.ElementTheme;
+        DialogHelper.ApplyAppTheme(this);
     }
 
     private void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -25,24 +20,12 @@ public sealed partial class DeleteGameContentDialog : ContentDialog
     {
         try
         {
-            using (var db = new PSXMasterDbContext())
-            {
-                foreach (var item in _selectedItems)
-                {
-                    var delete = await Queries.GetGameByIdQueryAsync(db, item).FirstOrDefaultAsync();
-                    if (delete != null)
-                    {
-                        db.QueueGames.Remove(delete);
-                    }
-                }
-                await db.SaveChangesAsync();
-                Growl.SuccessGlobal("Selected Items Deleted");
-            }
+            await GameRepository.DeleteAsync(_selectedItems);
+            Growl.SuccessGlobal("Selected Items Deleted");
         }
         catch (Exception ex)
         {
-            Logger?.Error(ex.Message);
-            Growl.ErrorGlobal("Error", ex.Message);
+            LogAndReportError(ex);
         }
     }
 

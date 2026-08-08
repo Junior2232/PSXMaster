@@ -1,6 +1,4 @@
-﻿using PSXMaster.Models;
-
-namespace PSXMaster.Views;
+﻿namespace PSXMaster.Views;
 
 public sealed partial class GeneralSettingPage : Page
 {
@@ -23,11 +21,7 @@ public sealed partial class GeneralSettingPage : Page
 
     private void ComboBox_Loaded(object sender, RoutedEventArgs e)
     {
-        var cmb = sender as ComboBox;
-        if (cmb != null)
-        {
-            cmb.SelectedItem = cmb.Items.Where(x=> ((BufferModel)x).Name.Equals(Settings.TransferBuffer.Name)).FirstOrDefault();
-        }
+        SelectCurrentBufferItem(sender);
     }
 }
 

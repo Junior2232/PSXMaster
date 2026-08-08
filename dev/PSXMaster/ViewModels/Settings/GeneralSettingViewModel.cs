@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Microsoft.Windows.Storage.Pickers;
+﻿using PSXMaster.Common;
 
 namespace PSXMaster.ViewModels;
 public partial class GeneralSettingViewModel : ObservableObject
@@ -13,37 +12,34 @@ public partial class GeneralSettingViewModel : ObservableObject
     [RelayCommand]
     public async Task OnChooseLocalFileFolderPathAsync()
     {
-        var picker = new FolderPicker(App.MainWindow.AppWindow.Id);
-        var result = await picker.PickSingleFolderAsync();
-        if (result is not null)
+        var path = await StorageHelper.PickFolderPathAsync();
+        if (path is not null)
         {
-            Settings.LocalFileDirectory = result.Path;
-            LocalFileFolderPath = result.Path;
+            Settings.LocalFileDirectory = path;
+            LocalFileFolderPath = path;
         }
     }
 
     [RelayCommand]
     public void OnLaunchLocalFileFolderPath()
     {
-        Process.Start("explorer.exe", $"/select, {Settings.LocalFileDirectory}");
+        StorageHelper.RevealInExplorer(Settings.LocalFileDirectory);
     }
 
     [RelayCommand]
     public async Task OnChooseDatabasePathAsync()
     {
-        var picker = new FileOpenPicker(App.MainWindow.AppWindow.Id);
-        picker.FileTypeFilter.Add(".db");
-        var result = await picker.PickSingleFileAsync();
-        if (result is not null)
+        var path = await StorageHelper.PickFilePathAsync(".db");
+        if (path is not null)
         {
-            Settings.DBPath = result.Path;
-            DatabaseFolderPath = result.Path;
+            Settings.DBPath = path;
+            DatabaseFolderPath = path;
         }
     }
 
     [RelayCommand]
     public void OnLaunchDatabasePath()
     {
-        Process.Start("explorer.exe", $"/select, {Settings.DBPath}");
+        StorageHelper.RevealInExplorer(Settings.DBPath);
     }
 }

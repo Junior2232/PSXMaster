@@ -85,18 +85,9 @@ public abstract class Listener : IDisposable
             {
                 ((Client)Clients[0]!).Dispose();
             }
-            try
-            {
-                ListenSocket!.Shutdown(SocketShutdown.Both);
-            }
-            catch
-            {
-            }
-            finally
-            {
-                ListenSocket?.Close();
-                IsDisposed = true;
-            }
+            PSXTools.SafeShutdown(ListenSocket);
+            ListenSocket?.Close();
+            IsDisposed = true;
         }
     }
 
@@ -129,32 +120,22 @@ public abstract class Listener : IDisposable
 
     public static IPAddress GetLocalExternalIp()
     {
-        try
-        {
-            IPHostEntry entry = Dns.GetHostEntry(Dns.GetHostName());
-            foreach (IPAddress t in entry.AddressList)
-            {
-                if (IsRemoteIp(t))
-                {
-                    return t;
-                }
-            }
-            return entry.AddressList[0];
-        }
-        catch
-        {
-            return IPAddress.Any;
-        }
+        return GetLocalIp(IsRemoteIp);
     }
 
     public static IPAddress GetLocalInternalIp()
+    {
+        return GetLocalIp(IsLocalIp);
+    }
+
+    private static IPAddress GetLocalIp(Func<IPAddress, bool> predicate)
     {
         try
         {
             IPHostEntry entry = Dns.GetHostEntry(Dns.GetHostName());
             foreach (IPAddress t in entry.AddressList)
             {
-                if (IsLocalIp(t))
+                if (predicate(t))
                 {
                     return t;
                 }
@@ -169,19 +150,17 @@ public abstract class Listener : IDisposable
 
     public static bool IsLocalIp(IPAddress ip)
     {
-        byte num = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 256));
-        byte num2 = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 65536 / 256));
+        byte[] bytes = ip.GetAddressBytes();
+        byte num = (byte)Math.Floor((double)(bytes.LongLength % 256));
+        byte num2 = (byte)Math.Floor((double)(bytes.LongLength % 65536 / 256));
         return (num == 10) || ((num == 0xac) && (num2 >= 0x10) && (num2 <= 0x1f)) ||
                 ((num == 0xc0) && (num2 == 0xa8));
     }
 
     public static bool IsRemoteIp(IPAddress ip)
     {
-        byte num = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 256));
-        byte num2 = (byte)Math.Floor((double)(ip.GetAddressBytes().LongLength % 65536 / 256));
-        return (num != 10) && ((num != 0xac) || (num2 < 0x10) || (num2 > 0x1f)) &&
-                  ((num != 0xc0) || (num2 != 0xa8)) &&
-                 (!ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.Loopback)) && !ip.Equals(IPAddress.Broadcast);
+        return !IsLocalIp(ip) && !ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.Loopback) &&
+               !ip.Equals(IPAddress.Broadcast);
     }
 
     public abstract void OnAccept(IAsyncResult ar);
