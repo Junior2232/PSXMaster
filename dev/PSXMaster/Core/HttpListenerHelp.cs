@@ -32,9 +32,23 @@ public sealed partial class HttpListenerHelp : Listener
             Socket? clientSocket = ListenSocket?.EndAccept(ar);
             if (clientSocket != null)
             {
-                HttpClient client = new(clientSocket, RemoveClient, UpdataUrlLog!);
-                AddClient(client);
-                client.StartHandshake();
+                if (!IsAllowedClient(clientSocket))
+                {
+                    try
+                    {
+                        clientSocket.Shutdown(SocketShutdown.Both);
+                    }
+                    catch
+                    {
+                    }
+                    clientSocket.Close();
+                }
+                else
+                {
+                    HttpClient client = new(clientSocket, RemoveClient, UpdataUrlLog!);
+                    AddClient(client);
+                    client.StartHandshake();
+                }
             }
         }
         catch

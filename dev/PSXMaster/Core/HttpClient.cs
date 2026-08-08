@@ -10,6 +10,7 @@ public sealed partial class HttpClient : Client
     private readonly UpdataUrlLog _updataUrlLog;
     private string? _mHttpPost;
     private LocalFile? _mLocalFile;
+    private long _mBytesRemaining;
     private readonly UrlInfo _uinfo = new();
 
     public HttpClient(Socket clientSocket, DestroyDelegate destroyer, UpdataUrlLog updataUrlLog) : base(clientSocket, destroyer)
@@ -47,7 +48,18 @@ public sealed partial class HttpClient : Client
                 if (index >= 0)
                 {
                     requestedPath = RequestedPath[..index];
-                    num = RequestedPath.Length > (index + 1) ? int.Parse(RequestedPath[(index + 1)..]) : 443;
+                    if (RequestedPath.Length > (index + 1))
+                    {
+                        if (!TryParsePort(RequestedPath[(index + 1)..], out num))
+                        {
+                            SendBadRequest();
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        num = 443;
+                    }
                 }
                 else
                 {
@@ -61,7 +73,11 @@ public sealed partial class HttpClient : Client
                 if (index > 0)
                 {
                     requestedPath = HeaderFields["Host"][..index];
-                    num = int.Parse(HeaderFields["Host"][(index + 1)..]);
+                    if (!TryParsePort(HeaderFields["Host"][(index + 1)..], out num))
+                    {
+                        SendBadRequest();
+                        return;
+                    }
                 }
                 else
                 {
@@ -112,6 +128,11 @@ public sealed partial class HttpClient : Client
                 }
             }
         }
+    }
+
+    private static bool TryParsePort(string value, out int port)
+    {
+        return int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is > 0 and <= 65535;
     }
 
     private Dictionary<string, string> ParseQuery(string query)
@@ -192,8 +213,25 @@ public sealed partial class HttpClient : Client
     private void SendLocalFile(string? localFile, string? requestRange, string? connection)
     {
         _mLocalFile = new LocalFile(localFile!);
-        string responseStr = BuildResponse(requestRange!, connection!, out long startRange);
-        _mLocalFile.FileStream!.Seek(startRange, SeekOrigin.Begin);
+        if (_mLocalFile.FileStream == null)
+        {
+            SendBadRequest();
+            return;
+        }
+
+        bool isRangeRequest = !string.IsNullOrEmpty(requestRange);
+        long startRange = 0;
+        long endRange = _mLocalFile.Filesize - 1;
+        if (isRangeRequest && !TryParseRange(requestRange!, _mLocalFile.Filesize, out startRange, out endRange))
+        {
+            _mLocalFile.FileStream.Close();
+            SendRangeNotSatisfiable();
+            return;
+        }
+
+        string responseStr = BuildResponse(isRangeRequest, startRange, endRange, connection!);
+        _mBytesRemaining = endRange + 1 - startRange;
+        _mLocalFile.FileStream.Seek(startRange, SeekOrigin.Begin);
         try
         {
             ClientSocket?.BeginSend(Encoding.ASCII.GetBytes(responseStr), 0, responseStr.Length, SocketFlags.None, OnLocalFileSent, ClientSocket);
@@ -205,35 +243,55 @@ public sealed partial class HttpClient : Client
         }
     }
 
-    private string BuildResponse(string requestRange, string connection, out long startRange)
+    private static bool TryParseRange(string requestRange, long fileSize, out long startRange, out long endRange)
     {
-        string status = "200 OK";
         startRange = 0;
-        long endRange = _mLocalFile!.Filesize - 1;
+        endRange = fileSize - 1;
+
+        string[] unitAndRanges = requestRange.Split('=');
+        if (unitAndRanges.Length != 2 || !unitAndRanges[0].Trim().Equals("bytes", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // Multipart ranges are not supported, only a single "start-end" range is accepted.
+        string[] bounds = unitAndRanges[1].Split('-');
+        if (bounds.Length != 2)
+        {
+            return false;
+        }
+
+        if (!long.TryParse(bounds[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out startRange))
+        {
+            return false;
+        }
+
+        string end = bounds[1].Trim();
+        if (end.Length > 0 && !long.TryParse(end, NumberStyles.None, CultureInfo.InvariantCulture, out endRange))
+        {
+            return false;
+        }
+
+        if (endRange > fileSize - 1)
+        {
+            endRange = fileSize - 1;
+        }
+
+        return startRange <= endRange;
+    }
+
+    private string BuildResponse(bool isRangeRequest, long startRange, long endRange, string connection)
+    {
+        string status = isRangeRequest ? "206 Partial Content" : "200 OK";
 
         StringBuilder response = new("HTTP/1.1 {0}\r\n");
         response.Append("Server: Apache\r\n");
         response.Append("Accept-Ranges: bytes\r\n");
         response.Append("Cache-Control: max-age=3600\r\n");
         response.Append("Content-Type: application/octet-stream\r\n");
-        if (!string.IsNullOrEmpty(requestRange))
+        if (isRangeRequest)
         {
-            status = "206 Partial Content";
-            string rangeStr = requestRange.Split('=')[1].Trim();
-            List<string> temp = rangeStr.Split('-').Select(r => r.Trim()).ToList();
-            startRange = long.Parse(temp[0]);
-            if (!string.IsNullOrEmpty(temp[1]))
-            {
-                endRange = long.Parse(temp[1]);
-            }
-            else
-            {
-                rangeStr += (_mLocalFile.Filesize - 1);
-            }
-
-            rangeStr += $"/{_mLocalFile.Filesize}";
-
-            response.Append(string.Format("Content-Range: bytes {0}\r\n", rangeStr));
+            response.Append($"Content-Range: bytes {startRange}-{endRange}/{_mLocalFile!.Filesize}\r\n");
         }
         response.Append("Date: {1}\r\n");
         response.Append("Last-Modified: {2}\r\n");
@@ -245,8 +303,21 @@ public sealed partial class HttpClient : Client
 
         response.Append(string.Format("Connection: {0}\r\n\r\n", connection));
 
-        string responseStr = string.Format(response.ToString(), status, DateTime.Now.ToUniversalTime().ToString("r"), _mLocalFile.LastModified.ToUniversalTime().ToString("r"), endRange + 1 - startRange);
+        string responseStr = string.Format(response.ToString(), status, DateTime.Now.ToUniversalTime().ToString("r"), _mLocalFile!.LastModified.ToUniversalTime().ToString("r"), endRange + 1 - startRange);
         return responseStr;
+    }
+
+    private void SendRangeNotSatisfiable()
+    {
+        string s = $"HTTP/1.1 416 Requested Range Not Satisfiable\r\nContent-Range: bytes */{_mLocalFile!.Filesize}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+        try
+        {
+            ClientSocket?.BeginSend(Encoding.ASCII.GetBytes(s), 0, s.Length, SocketFlags.None, OnErrorSent, ClientSocket);
+        }
+        catch
+        {
+            Dispose();
+        }
     }
 
     private void SendBadRequest()
@@ -410,10 +481,12 @@ public sealed partial class HttpClient : Client
     }
     private async void SendLocalFile(Socket socket)
     {
+        int count = (int)Math.Min(Settings.TransferBuffer.Size, Math.Max(_mBytesRemaining, 0));
         byte[] buffer = new byte[Settings.TransferBuffer.Size];
-        int bytesRead = await Task.Run(() => _mLocalFile!.FileStream!.Read(buffer, 0, Settings.TransferBuffer.Size));
+        int bytesRead = count > 0 ? await Task.Run(() => _mLocalFile!.FileStream!.Read(buffer, 0, count)) : 0;
         if (bytesRead > 0)
         {
+            _mBytesRemaining -= bytesRead;
             try
             {
                 await Task.Run(() => socket.BeginSend(buffer, 0, bytesRead, SocketFlags.None, OnLocalFileSent, socket));

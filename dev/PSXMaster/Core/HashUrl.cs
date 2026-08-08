@@ -29,11 +29,14 @@ public class HashUrl
 
             // Get the filename from the URL
             string filename = GetUrlFileName(psnurl);
-            if (!string.IsNullOrEmpty(filename))
+            if (IsSafeFileName(filename))
             {
                 // Search for the file in the local directory and its subdirectories
                 string foundFilePath = FindFileInDirectory(Settings.LocalFileDirectory, filename);
-                return foundFilePath ?? string.Empty;
+                if (foundFilePath != null && IsInsideDirectory(Settings.LocalFileDirectory, foundFilePath))
+                {
+                    return foundFilePath;
+                }
             }
 
             return string.Empty;
@@ -42,6 +45,30 @@ public class HashUrl
         {
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// The name comes from a remote request, so anything that could escape the working
+    /// directory or turn the search into a wildcard lookup is rejected.
+    /// </summary>
+    private static bool IsSafeFileName(string filename)
+    {
+        return !string.IsNullOrWhiteSpace(filename) &&
+               filename == Path.GetFileName(filename) &&
+               filename.IndexOfAny(new[] { '*', '?' }) < 0 &&
+               filename.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+               filename != "." && filename != "..";
+    }
+
+    private static bool IsInsideDirectory(string directory, string filePath)
+    {
+        string root = Path.GetFullPath(directory);
+        if (!root.EndsWith(Path.DirectorySeparatorChar))
+        {
+            root += Path.DirectorySeparatorChar;
+        }
+
+        return Path.GetFullPath(filePath).StartsWith(root, StringComparison.OrdinalIgnoreCase);
     }
 
     // Method to search for the file in the directory and its subdirectories using EnumerateFiles
