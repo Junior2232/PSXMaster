@@ -1,0 +1,43 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>preview</LangVersion>
+    <ImplicitUsings>true</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Platforms>AnyCPU;x86;x64;ARM64</Platforms>
+    <NoWarn>CS0618;CS8632</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="CommunityToolkit.Mvvm.ComponentModel" />
+  </ItemGroup>
+
+  <!--
+    The PSXMaster app targets a Windows-only WinUI TFM, so it cannot be referenced from a
+    cross-platform test project. The platform-agnostic sources under test are linked in
+    directly instead, which keeps the tests runnable on any OS and in CI.
+  -->
+  <ItemGroup>
+    <Compile Include="..\PSXMaster\Collection\FilteringOperation.cs" Link="Linked\Collection\FilteringOperation.cs" />
+    <Compile Include="..\PSXMaster\Collection\IOperation.cs" Link="Linked\Collection\IOperation.cs" />
+    <Compile Include="..\PSXMaster\Common\AppHelper.Games.cs" Link="Linked\Common\AppHelper.Games.cs" />
+    <Compile Include="..\PSXMaster\Core\HashUrl.Matching.cs" Link="Linked\Core\HashUrl.Matching.cs" />
+    <Compile Include="..\PSXMaster\Core\LocalFile.cs" Link="Linked\Core\LocalFile.cs" />
+    <Compile Include="..\PSXMaster\Core\PSXTools.Matching.cs" Link="Linked\Core\PSXTools.Matching.cs" />
+    <Compile Include="..\PSXMaster\Core\UrlInfo.cs" Link="Linked\Core\UrlInfo.cs" />
+    <Compile Include="..\PSXMaster\Models\BufferModel.cs" Link="Linked\Models\BufferModel.cs" />
+    <Compile Include="..\PSXMaster.Database\Models\Game.cs" Link="Linked\Models\Game.cs" />
+  </ItemGroup>
+
+</Project>

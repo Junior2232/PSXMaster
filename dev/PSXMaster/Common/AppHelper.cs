@@ -32,36 +32,5 @@ public static partial class AppHelper
         new BufferModel { Size = 64 * 1024 * 1024, Name = "64 MB" }
     };
 
-    public static Game GetGameDetails(string file)
-    {
-        if (string.IsNullOrEmpty(file))
-        {
-            return null;
-        }
-        string? titleID = Path.GetFileName(file).Split('-')[1].Replace("_00", "");
-
-        string? filePath = Path.GetDirectoryName(file)!;
-
-        if (IsValidUrl(file))
-        {
-            filePath = file;
-        }
-
-        string? title = Directory.GetParent(file)?.Name;
-        var console = titleID.Contains("CUSA") ? Models.Console.PS4 : Models.Console.PS5;
-        return new Game
-        {
-            TitleID = titleID,
-            Title = title,
-            LocalPath = filePath,
-            Console = console
-        };
-    }
-
-    public static bool IsValidUrl(string url)
-    {
-        return Uri.TryCreate(url, UriKind.Absolute, out Uri uriResult)
-               && (uriResult.Scheme == Uri.UriSchemeHttp || uriResult.Scheme == Uri.UriSchemeHttps);
-    }
 }
 
